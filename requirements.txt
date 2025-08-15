@@ -1,0 +1,15 @@
+# Core dependencies for Document Intelligence Agent
+openai>=1.0.0
+pydantic>=2.0.0
+pyyaml>=6.0
+chromadb>=0.4.0
+redis>=4.0.0
+PyMuPDF>=1.23.0
+Pillow>=9.0.0
+pytesseract>=0.3.10
+
+# Optional dependencies (can be installed as needed)
+# tabula-py>=2.7.0  # For PDF table extraction
+# langdetect>=1.0.9  # For better language detection
+# sentence-transformers>=2.2.0  # For better embeddings
+# faiss-cpu>=1.7.0  # Alternative vector store
