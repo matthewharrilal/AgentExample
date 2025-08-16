@@ -1,34 +1,28 @@
+# Simple, readable configuration for Smart Email Assistant
 llm:
-  primary_model: "gpt-4o-mini"
-  complex_analysis_model: "gpt-4o"
-  temperature_by_task:
-    classification: 0.1
-    extraction: 0.3
-    creative: 0.7
-  max_retries: 3
-  timeout_seconds: 60
-
-workflows:
-  enable_parallelization: true
-  max_workers: 10
-  chunk_size: 5000
-  confidence_threshold: 0.85
-  human_review_threshold: 0.6
-
-storage:
-  database_path: "./data/documents.db"
-  vector_store_path: "./data/embeddings"
-  document_store_path: "./data/documents"
-  cache_ttl_hours: 24
+  model: "gpt-4o-mini"
+  temperature:
+    categorization: 0.1
+    response_generation: 0.6
+  max_tokens: 500
 
 processing:
-  supported_formats: ["pdf", "docx", "txt", "html", "md", "csv"]
-  max_document_size_mb: 50
-  enable_ocr: true
-  preserve_formatting: true
+  confidence_threshold: 0.8
+  enable_cache: true
+  max_action_items: 5
 
-monitoring:
-  log_level: "INFO"
-  metrics_enabled: true
-  cost_tracking: true
-  performance_profiling: false
+categories:
+  - "urgent"
+  - "meeting_request" 
+  - "information_request"
+  - "spam"
+  - "newsletter"
+  - "support_ticket"
+
+urgent_keywords:
+  - "asap"
+  - "urgent"
+  - "deadline"
+  - "emergency"
+  - "critical"
+  - "immediate"

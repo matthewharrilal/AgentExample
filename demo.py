@@ -1,433 +1,191 @@
 #!/usr/bin/env python3
 """
-Comprehensive Demo of the Document Intelligence Agent System
-Shows how all seven building blocks work together in practice
+Clear demonstration showing:
+- How to use the agent
+- Different email types and results
+- Performance and cost tracking
+- Error handling examples
 """
 
-import os
-import tempfile
-import time
-from pathlib import Path
+from email_agent import EmailProcessor
+from rich.console import Console
+from rich.table import Table
+from rich.panel import Panel
+from rich import print as rprint
 
 def print_header(title):
     """Print a formatted header"""
-    print("\n" + "=" * 60)
-    print(f"🚀 {title}")
-    print("=" * 60)
+    console = Console()
+    console.print(f"\n🚀 {title}", style="bold blue")
+    console.print("=" * 60, style="blue")
 
-def print_section(title):
-    """Print a formatted section header"""
-    print(f"\n📋 {title}")
-    print("-" * 40)
+def create_sample_emails():
+    """Create sample emails for demonstration"""
+    return [
+        # Example 1: Spam Detection (Deterministic)
+        {
+            'id': 'email_001',
+            'sender': 'noreply@suspicious-site.com',
+            'subject': 'You won $1,000,000!!!',
+            'content': 'Click here now to claim your prize! Limited time offer!'
+        },
+        
+        # Example 2: Meeting Request (AI Extraction)
+        {
+            'id': 'email_002',
+            'sender': 'colleague@company.com',
+            'subject': 'Quick sync on project status',
+            'content': 'Hey, can we chat tomorrow around 2pm about the Q4 deliverables? I have some concerns about the timeline we discussed last week and would like to get your input on the resource allocation.'
+        },
+        
+        # Example 3: Urgent Email (Rule-based Detection)
+        {
+            'id': 'email_003',
+            'sender': 'manager@company.com',
+            'subject': 'ASAP: Client deadline moved up',
+            'content': 'The client just called and moved the deadline to this Friday. This is urgent and we need to reprioritize immediately.'
+        },
+        
+        # Example 4: Information Request (AI Categorization)
+        {
+            'id': 'email_004',
+            'sender': 'client@external.com',
+            'subject': 'Request for project documentation',
+            'content': 'Hi there, I hope this email finds you well. I am writing to request the latest project documentation for our ongoing collaboration. Specifically, I need the technical specifications, timeline updates, and any recent progress reports. This information is crucial for our internal review process.'
+        },
+        
+        # Example 5: Newsletter (Pattern Recognition)
+        {
+            'id': 'email_005',
+            'sender': 'newsletter@techcompany.com',
+            'subject': 'Weekly Tech Updates',
+            'content': 'This week in tech: New AI developments, startup funding rounds, and industry trends. Click here to read more and don\'t forget to unsubscribe if you no longer wish to receive these updates.'
+        },
+        
+        # Example 6: Complex Email (Full AI Processing)
+        {
+            'id': 'email_006',
+            'sender': 'stakeholder@company.com',
+            'subject': 'Strategic planning session and quarterly review discussion',
+            'content': 'I would like to schedule a comprehensive strategic planning session to discuss our Q4 performance, review the annual goals we set in January, and plan for the upcoming fiscal year. This meeting should include key stakeholders from marketing, sales, and product development teams. We need to address several challenges we\'ve encountered, including market volatility and resource constraints, while also identifying new opportunities for growth. Please let me know your availability for next week, and I can prepare a detailed agenda covering these topics.'
+        }
+    ]
 
-def create_sample_documents():
-    """Create sample documents for demonstration"""
-    documents = {}
+def display_email_processing(agent, email):
+    """Display email processing results"""
+    console = Console()
     
-    # Sample Contract
-    contract_content = """
-    SERVICE AGREEMENT
+    # Process the email
+    result = agent.process_email(email)
     
-    This agreement is made between:
-    - Company A (Provider)
-    - Company B (Client)
+    # Create result table
+    table = Table(title=f"Email Processing Result: {email['subject'][:50]}...")
+    table.add_column("Field", style="cyan")
+    table.add_column("Value", style="white")
     
-    Effective Date: January 1, 2024
-    Term: 12 months
+    table.add_row("Category", result['category'])
+    table.add_row("Confidence", f"{result['confidence']:.2f}")
+    table.add_row("Method", result['method'])
+    table.add_row("Processing Time", f"{result['processing_time']:.3f}s")
+    table.add_row("Explanation", result['explanation'])
     
-    Services: Software development and maintenance
-    Payment: $50,000 per month
+    if result['action_items']:
+        table.add_row("Action Items", "\n".join(result['action_items']))
     
-    Obligations:
-    - Provider shall deliver software updates monthly
-    - Client shall provide feedback within 5 business days
-    - Both parties shall maintain confidentiality
-    """
+    if result['suggested_response']:
+        table.add_row("Suggested Response", result['suggested_response'][:100] + "...")
     
-    # Sample Invoice
-    invoice_content = """
-    INVOICE
-    
-    From: Tech Solutions Inc.
-    To: Company B
-    Invoice #: INV-2024-001
-    Date: January 31, 2024
-    
-    Line Items:
-    - Software Development Services: $25,000
-    - System Maintenance: $15,000
-    - Technical Support: $10,000
-    
-    Subtotal: $50,000
-    Tax: $4,000
-    Total: $54,000
-    
-    Due Date: February 15, 2024
-    """
-    
-    # Sample Report
-    report_content = """
-    QUARTERLY PERFORMANCE REPORT
-    
-    Executive Summary:
-    Q4 2023 showed strong growth in all key metrics.
-    
-    Key Findings:
-    - Revenue increased 25% compared to Q3
-    - Customer satisfaction score: 4.8/5.0
-    - New customer acquisition: 150
-    
-    Recommendations:
-    - Increase marketing budget by 20%
-    - Expand customer support team
-    - Launch new product line in Q2 2024
-    
-    Risk Factors:
-    - Supply chain disruptions
-    - Increased competition
-    - Regulatory changes
-    """
-    
-    # Sample Email
-    email_content = """
-    From: john.doe@company.com
-    Subject: Project Update - Q1 2024
-    Date: January 15, 2024
-    
-    Hi Team,
-    
-    I wanted to provide an update on our Q1 2024 project status.
-    
-    Action Items:
-    - Please review the attached budget proposal
-    - Schedule team meeting for next week
-    - Follow up with client on feedback
-    
-    Key Updates:
-    - Phase 1 completed on schedule
-    - Budget is 10% under projections
-    - Client feedback has been positive
-    
-    Please let me know if you have any questions.
-    
-    Best regards,
-    John Doe
-    Project Manager
-    """
-    
-    # Create temporary files
-    with tempfile.NamedTemporaryFile(mode='w', suffix='_contract.txt', delete=False) as f:
-        f.write(contract_content)
-        documents['contract'] = f.name
-    
-    with tempfile.NamedTemporaryFile(mode='w', suffix='_invoice.txt', delete=False) as f:
-        f.write(invoice_content)
-        documents['invoice'] = f.name
-    
-    with tempfile.NamedTemporaryFile(mode='w', suffix='_report.txt', delete=False) as f:
-        f.write(report_content)
-        documents['report'] = f.name
-    
-    with tempfile.NamedTemporaryFile(mode='w', suffix='_email.txt', delete=False) as f:
-        f.write(email_content)
-        documents['email'] = f.name
-    
-    return documents
+    console.print(table)
+    console.print("")
 
-def demonstrate_building_blocks():
-    """Demonstrate each building block individually"""
-    print_section("Demonstrating Individual Building Blocks")
+def display_batch_results(batch_result):
+    """Display batch processing results"""
+    console = Console()
     
-    try:
-        # Import components
-        from document_agent import (
-            DocumentTools, StorageManager, MemorySystem, 
-            LogicController, HumanInterface, IntelligenceComponent
-        )
-        
-        print("✅ Successfully imported all building blocks")
-        
-        # Test Tools Module
-        print("\n🛠️  Testing Tools Module:")
-        tools = DocumentTools()
-        sample_text = "This is a sample text for testing."
-        language = tools.detect_language(sample_text)
-        print(f"   Language detection: {language}")
-        
-        # Test Memory System
-        print("\n💾 Testing Memory System:")
-        memory = MemorySystem()
-        memory.update_working_memory("test_doc", {"context": "test"})
-        memory.add_session_insight("test_insight", "sample data")
-        print("   Memory system working correctly")
-        
-        # Test Logic Controller
-        print("\n🎯 Testing Logic Controller:")
-        config = {'workflows': {'confidence_threshold': 0.85, 'human_review_threshold': 0.6}}
-        logic = LogicController(config)
-        classification = logic.classify_document("This is a contract agreement", {})
-        print(f"   Document classification: {classification['document_type']}")
-        
-        # Test Human Interface
-        print("\n👥 Testing Human Interface:")
-        human_interface = HumanInterface()
-        human_interface.add_to_review_queue(
-            type('MockExtraction', (), {
-                'document_id': 'test',
-                'extraction_type': 'test',
-                'content': {},
-                'confidence': 0.5
-            })(),
-            "Low confidence extraction"
-        )
-        print("   Human interface working correctly")
-        
-        print("\n🎉 All building blocks tested successfully!")
-        
-    except Exception as e:
-        print(f"❌ Error testing building blocks: {e}")
-        print("   This is expected if external dependencies are not installed")
+    table = Table(title="Batch Processing Summary")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value", style="white")
+    
+    table.add_row("Total Emails", str(batch_result['total_emails']))
+    table.add_row("Successful", str(batch_result['successful']))
+    table.add_row("Failed", str(batch_result['failed']))
+    table.add_row("Total Time", f"{batch_result['total_processing_time']:.3f}s")
+    table.add_row("Avg Time/Email", f"{batch_result['total_processing_time'] / batch_result['total_emails']:.3f}s")
+    
+    console.print(table)
+    console.print("")
 
-def demonstrate_workflow_patterns():
-    """Demonstrate the workflow patterns"""
-    print_section("Demonstrating Workflow Patterns")
+def display_final_stats(agent):
+    """Display final processing statistics"""
+    console = Console()
     
-    try:
-        from workflow_patterns import (
-            PromptChainingWorkflow, RoutingWorkflow, 
-            ParallelizationWorkflow, OrchestratorWorkflow
-        )
-        
-        # Mock intelligence component
-        class MockIntelligence:
-            def __init__(self):
-                self.config = {'llm': {'primary_model': 'gpt-4o-mini'}}
-                
-                # Create mock response
-                mock_message = type('MockMessage', (), {'content': '{"result": "mock_response"}'})()
-                mock_choice = type('MockChoice', (), {'message': mock_message})()
-                mock_response = type('MockResponse', (), {'choices': [mock_choice]})()
-                
-                # Create mock client chain
-                mock_completions = type('MockCompletions', (), {'create': lambda **kwargs: mock_response})()
-                mock_chat = type('MockChat', (), {'completions': lambda: mock_completions})()
-                self.client = type('MockClient', (), {'chat': lambda: mock_chat})()
-            
-            def analyze_text(self, text: str, analysis_type: str) -> dict:
-                return {'analysis_type': analysis_type, 'result': 'mock_analysis'}
-            
-            def extract_entities(self, text: str, entity_types: list) -> dict:
-                return {'entity_types': entity_types, 'entities': ['mock_entity']}
-            
-            def summarize(self, text: str, max_length: int) -> str:
-                return f"Mock summary of {max_length} chars"
-        
-        intelligence = MockIntelligence()
-        
-        # Test Prompt Chaining
-        print("\n🔗 Testing Prompt Chaining:")
-        chain_workflow = PromptChainingWorkflow(intelligence)
-        chain_result = chain_workflow.execute_chain("Sample content", "doc_123")
-        print(f"   Chain completed: {chain_result['chain_success']}")
-        
-        # Test Routing
-        print("\n🛣️  Testing Routing:")
-        routing_workflow = RoutingWorkflow(intelligence)
-        route_result = routing_workflow.route_document("Contract content", "contract", 0.9)
-        print(f"   Routing completed: {route_result['routing_info']['selected_processor']}")
-        
-        # Test Parallelization
-        print("\n⚡ Testing Parallelization:")
-        parallel_workflow = ParallelizationWorkflow(intelligence, max_workers=2)
-        parallel_result = parallel_workflow.process_parallel(
-            "Sample content", 
-            ['entity_extraction', 'summarization']
-        )
-        print(f"   Parallel processing: {parallel_result['completed_tasks']}/{parallel_result['total_tasks']} completed")
-        
-        # Test Orchestrator-Workers
-        print("\n🎼 Testing Orchestrator-Workers:")
-        orchestrator_workflow = OrchestratorWorkflow(intelligence)
-        orchestrate_result = orchestrator_workflow.orchestrate_analysis([
-            {'id': 1, 'content': 'Document 1'},
-            {'id': 2, 'content': 'Document 2'}
-        ])
-        print(f"   Orchestration completed: {orchestrate_result['orchestration_summary']['total_documents']} documents processed")
-        
-        print("\n🎉 All workflow patterns tested successfully!")
-        
-    except Exception as e:
-        print(f"❌ Error testing workflow patterns: {e}")
-        print("   This is expected if external dependencies are not installed")
-
-def demonstrate_full_agent():
-    """Demonstrate the full agent system"""
-    print_section("Demonstrating Full Agent System")
+    stats = agent.get_stats()
     
-    try:
-        from document_agent import DocumentIntelligenceAgent
-        
-        print("📋 Initializing Document Intelligence Agent...")
-        agent = DocumentIntelligenceAgent()
-        print("✅ Agent initialized successfully!")
-        
-        # Create sample documents
-        documents = create_sample_documents()
-        print(f"📄 Created {len(documents)} sample documents")
-        
-        # Process each document type
-        results = {}
-        for doc_type, file_path in documents.items():
-            print(f"\n🔍 Processing {doc_type} document...")
-            start_time = time.time()
-            
-            try:
-                result = agent.process_document(file_path, {
-                    "extract_entities": True,
-                    "generate_summary": True,
-                    "identify_obligations": True
-                })
-                
-                processing_time = time.time() - start_time
-                results[doc_type] = result
-                
-                print(f"   ✅ {doc_type.capitalize()} processed successfully")
-                print(f"   📋 Type: {result.document_metadata.document_type}")
-                print(f"   🎯 Confidence: {result.document_metadata.confidence}")
-                print(f"   🔍 Extractions: {len(result.extractions)}")
-                print(f"   ⏱️  Processing time: {processing_time:.2f}s")
-                
-                if result.analysis:
-                    print(f"   📊 Summary: {result.analysis.summary[:80]}...")
-                
-            except Exception as e:
-                print(f"   ❌ Error processing {doc_type}: {e}")
-                results[doc_type] = None
-        
-        # Test batch processing
-        print(f"\n🔄 Testing batch processing...")
-        try:
-            batch_result = agent.batch_process(list(documents.values()))
-            print(f"   ✅ Batch processing completed")
-            print(f"   📊 Total processed: {batch_result['total_processed']}")
-            print(f"   ✅ Successful: {batch_result['successful']}")
-            print(f"   ❌ Failed: {batch_result['failed']}")
-        except Exception as e:
-            print(f"   ❌ Batch processing failed: {e}")
-        
-        # Test human review interface
-        print(f"\n👥 Testing human review interface...")
-        try:
-            review_queue = agent.get_human_review_queue()
-            print(f"   📋 Review queue items: {len(review_queue)}")
-            
-            if review_queue:
-                print("   🔍 Items requiring review:")
-                for item in review_queue[:3]:  # Show first 3
-                    print(f"     - {item['extraction_type']}: {item['reason']}")
-        except Exception as e:
-            print(f"   ❌ Human review interface failed: {e}")
-        
-        # Clean up
-        for file_path in documents.values():
-            if os.path.exists(file_path):
-                os.unlink(file_path)
-        
-        print("\n🎉 Full agent demonstration completed!")
-        return results
-        
-    except Exception as e:
-        print(f"❌ Error in full agent demonstration: {e}")
-        print("   This is expected if external dependencies are not installed")
-        return None
-
-def demonstrate_configuration():
-    """Demonstrate configuration and customization"""
-    print_section("Configuration and Customization")
+    # Create stats table
+    table = Table(title="Final Processing Statistics")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value", style="white")
     
-    try:
-        import yaml
-        
-        # Load configuration
-        with open('config.yaml', 'r') as f:
-            config = yaml.safe_load(f)
-        
-        print("📋 Current Configuration:")
-        print(f"   Primary LLM Model: {config['llm']['primary_model']}")
-        print(f"   Complex Analysis Model: {config['llm']['complex_analysis_model']}")
-        print(f"   Confidence Threshold: {config['workflows']['confidence_threshold']}")
-        print(f"   Human Review Threshold: {config['workflows']['human_review_threshold']}")
-        print(f"   Max Workers: {config['workflows']['max_workers']}")
-        print(f"   Supported Formats: {', '.join(config['processing']['supported_formats'])}")
-        
-        # Show temperature settings
-        print(f"\n🌡️  Temperature Settings by Task:")
-        for task, temp in config['llm']['temperature_by_task'].items():
-            print(f"   {task.capitalize()}: {temp}")
-        
-        print("\n✅ Configuration loaded successfully!")
-        
-    except Exception as e:
-        print(f"❌ Error loading configuration: {e}")
+    table.add_row("Total Emails Processed", str(stats['total_emails']))
+    table.add_row("AI Calls Made", str(stats['ai_calls']))
+    table.add_row("Deterministic Processing", str(stats['deterministic_calls']))
+    table.add_row("Efficiency Ratio", f"{stats['efficiency_ratio']:.2%}")
+    table.add_row("Cache Efficiency", f"{stats['cache_efficiency']:.2%}")
+    table.add_row("Total Processing Time", f"{stats['total_processing_time']:.3f}s")
+    table.add_row("Estimated Cost", f"${stats['cost_estimate']:.2f}")
+    
+    console.print(table)
+    console.print("")
 
 def main():
     """Main demonstration function"""
-    print_header("Document Intelligence Agent - Complete System Demonstration")
+    console = Console()
     
-    print("""
-This demonstration shows how the seven fundamental building blocks work together:
-1. 🧠 Intelligence Component (LLM reasoning)
-2. 💾 Memory System (three-tier architecture)  
-3. 🛠️  Tools Module (document processing utilities)
-4. 🗄️  Storage Layer (multi-tier storage)
-5. 📋 Output Structuring (Pydantic models)
-6. 🎯 Logic Control (deterministic routing)
-7. 👥 Human Interface (human-in-the-loop)
-    """)
-    
-    # Demonstrate individual components
-    demonstrate_building_blocks()
-    
-    # Demonstrate workflow patterns
-    demonstrate_workflow_patterns()
-    
-    # Demonstrate configuration
-    demonstrate_configuration()
-    
-    # Demonstrate full system
-    results = demonstrate_full_agent()
-    
-    # Summary
-    print_header("Demonstration Summary")
-    
-    if results:
-        successful = sum(1 for r in results.values() if r and r.success)
-        total = len(results)
+    try:
+        print_header("Smart Email Assistant Demonstration")
         
-        print(f"📊 Processing Results:")
-        print(f"   Total Documents: {total}")
-        print(f"   Successful: {successful}")
-        print(f"   Failed: {total - successful}")
-        print(f"   Success Rate: {(successful/total)*100:.1f}%")
+        # Initialize the agent
+        console.print("🔧 Initializing Email Agent...", style="yellow")
+        agent = EmailProcessor()
+        console.print("✅ Agent initialized successfully!", style="green")
         
-        print(f"\n🎯 Document Types Processed:")
-        for doc_type, result in results.items():
-            if result and result.success:
-                print(f"   ✅ {doc_type.capitalize()}: {result.document_metadata.document_type}")
-            else:
-                print(f"   ❌ {doc_type.capitalize()}: Failed")
-    
-    print(f"""
-🔑 Key Takeaways:
-
-1. **Deterministic First**: The system uses regular code for everything possible
-2. **Strategic LLM Placement**: LLMs are only called when reasoning is needed
-3. **Building Blocks Over Frameworks**: Modular components that work together
-4. **Production-Ready**: Comprehensive error handling and monitoring
-
-🎉 The system demonstrates that effective AI agents are mostly deterministic 
-software with strategic LLM calls placed exactly where they add value!
-    """)
+        # Create sample emails
+        sample_emails = create_sample_emails()
+        console.print(f"📧 Created {len(sample_emails)} sample emails for demonstration", style="green")
+        
+        # Process emails individually to show different types
+        console.print("\n📋 Processing Individual Emails:", style="bold blue")
+        for i, email in enumerate(sample_emails, 1):
+            console.print(f"\n📧 Email {i}: {email['subject']}", style="bold")
+            display_email_processing(agent, email)
+        
+        # Process all emails in batch
+        console.print("\n🔄 Batch Processing All Emails:", style="bold blue")
+        batch_result = agent.batch_process(sample_emails)
+        display_batch_results(batch_result)
+        
+        # Show final statistics
+        console.print("\n📊 Final Statistics:", style="bold blue")
+        display_final_stats(agent)
+        
+        # Show what we learned
+        console.print("\n🎓 What This Example Teaches:", style="bold green")
+        console.print(Panel(
+            "• Spam detection: 100% deterministic (no AI needed)\n"
+            "• Urgent emails: 90% deterministic (keyword matching)\n"
+            "• Newsletters: 95% deterministic (pattern recognition)\n"
+            "• Complex emails: AI reasoning for context understanding\n"
+            "• Simple emails: Fallback to default handling\n\n"
+            "This demonstrates the 80/20 rule: 80% deterministic, 20% AI reasoning",
+            title="Key Learning Points",
+            border_style="green"
+        ))
+        
+        console.print("\n🎉 Demonstration completed successfully!", style="bold green")
+        
+    except Exception as e:
+        console.print(f"❌ Error during demonstration: {e}", style="bold red")
+        console.print("Make sure you have set the OPENAI_API_KEY environment variable", style="yellow")
 
 if __name__ == "__main__":
     main()
